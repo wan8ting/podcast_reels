@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reels 精華標記工具</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #181818;
+    --surface2: #222222;
+    --border: #2a2a2a;
+    --accent: #e8ff47;
+    --accent-dim: rgba(232,255,71,0.12);
+    --accent-dim2: rgba(232,255,71,0.06);
+    --text: #e8e8e2;
+    --text-muted: #666;
+    --text-dim: #999;
+    --red: #ff5f5f;
+    --green: #5fff9a;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Noto Sans TC', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 300;
+    min-height: 100vh;
+    padding: 48px 24px;
+  }
+
+  header {
+    max-width: 820px;
+    margin: 0 auto 48px;
+  }
+
+  .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .main {
+    max-width: 820px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .upload-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .upload-zone {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 28px 24px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+
+  .upload-zone:hover {
+    border-color: #444;
+    background: var(--surface2);
+  }
+
+  .upload-zone.active {
+    border-color: var(--accent);
+    background: var(--accent-dim2);
+  }
+
+  .upload-zone.loaded {
+    border-color: #3a3a3a;
+  }
+
+  .upload-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .zone-type {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .zone-name {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-dim);
+    transition: color 0.15s;
+  }
+
+  .upload-zone.loaded .zone-name {
+    color: var(--text);
+  }
+
+  .zone-hint {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  .zone-status {
+    margin-top: 10px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--accent);
+    min-height: 16px;
+  }
+
+  .run-btn {
+    background: var(--accent);
+    color: #0f0f0f;
+    border: none;
+    border-radius: 4px;
+    padding: 14px 28px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    width: 100%;
+  }
+
+  .run-btn:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+  }
+
+  .run-btn:not(:disabled):hover {
+    opacity: 0.88;
+  }
+
+  .run-btn:not(:disabled):active {
+    transform: scale(0.99);
+  }
+
+  /* Result */
+  .result-block {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .result-block.visible { display: block; }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn-small {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .btn-small:hover {
+    border-color: #555;
+    color: var(--text);
+  }
+
+  .btn-small.primary {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-small.primary:hover {
+    background: var(--accent-dim);
+  }
+
+  .result-stats {
+    display: flex;
+    gap: 24px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--accent-dim2);
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* Reels list */
+  .reels-list {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .reel-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border-radius: 3px;
+    border-left: 2px solid var(--accent);
+  }
+
+  .reel-item {
+    display: grid;
+    grid-template-columns: 20px auto 1fr;
+    gap: 12px;
+    align-items: start;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border-radius: 3px;
+    border-left: 2px solid var(--accent);
+    cursor: grab;
+    transition: opacity 0.15s, background 0.15s;
+    user-select: none;
+  }
+
+  .reel-item:active { cursor: grabbing; }
+  .reel-item.dragging { opacity: 0.3; }
+  .reel-item.drag-over { background: #222210; outline: 1px dashed var(--accent); }
+
+  .reel-handle {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-top: 5px;
+    opacity: 0.3;
+    transition: opacity 0.15s;
+  }
+
+  .reel-item:hover .reel-handle { opacity: 0.7; }
+
+  .reel-handle span {
+    display: block;
+    width: 12px;
+    height: 1.5px;
+    background: var(--accent);
+    border-radius: 1px;
+  }
+
+  .reel-tc {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    white-space: nowrap;
+    padding-top: 1px;
+  }
+
+  .reel-text {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-dim);
+  }
+
+  .reels-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    padding: 4px 12px 8px;
+    letter-spacing: 0.04em;
+  }
+
+  /* SRT preview */
+  .srt-preview {
+    padding: 16px 20px;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  .srt-preview pre {
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.8;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .srt-preview pre .highlight {
+    color: var(--accent);
+    background: var(--accent-dim);
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  /* Error */
+  .error-block {
+    display: none;
+    background: rgba(255,95,95,0.06);
+    border: 1px solid rgba(255,95,95,0.25);
+    border-radius: 4px;
+    padding: 14px 18px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--red);
+    line-height: 1.6;
+  }
+
+  .error-block.visible { display: block; }
+
+  /* Instructions */
+  .instructions {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px 24px;
+  }
+
+  .instructions-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    gap: 10px;
+    align-items: start;
+  }
+
+  .step-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    padding-top: 1px;
+  }
+
+  .step-text {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+
+  .step-text code {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 1px 5px;
+    color: var(--accent);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 10px 16px;
+    cursor: pointer;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="label">Podcast 製作工具</div>
+  <h1>Reels <span>精華</span> 標記工具</h1>
+  <p class="subtitle">上傳逐字稿（.txt）與 SRT 字幕檔，自動找出 [ ] 標記的句子並附上時間碼。</p>
+</header>
+
+<div class="main">
+
+  <div class="instructions">
+    <div class="instructions-title">使用前準備</div>
+    <div class="step-list">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-text">在 Google Docs 逐字稿中，把想剪的句子用方括號包起來：<code>[這句話要剪進去]</code></div>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-text">Google Docs → 檔案 → 下載 → 純文字（.txt），存到桌面。</div>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-text">把 .txt 逐字稿和 Gemini 產出的 .srt 字幕檔一起上傳到下方。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="upload-row">
+    <div class="upload-zone" id="zone-txt">
+      <input type="file" accept=".txt" onchange="handleFile(event, 'txt')">
+      <div class="zone-type">逐字稿</div>
+      <div class="zone-name" id="txt-name">點擊上傳 .txt 檔</div>
+      <div class="zone-hint">.txt 純文字格式</div>
+      <div class="zone-status" id="txt-status"></div>
+    </div>
+    <div class="upload-zone" id="zone-srt">
+      <input type="file" accept=".srt" onchange="handleFile(event, 'srt')">
+      <div class="zone-type">SRT 字幕檔</div>
+      <div class="zone-name" id="srt-name">點擊上傳 .srt 檔</div>
+      <div class="zone-hint">.srt 格式</div>
+      <div class="zone-status" id="srt-status"></div>
+    </div>
+  </div>
+
+  <button class="run-btn" id="run-btn" onclick="run()" disabled>開始比對，產出標記 SRT</button>
+
+  <div class="error-block" id="error-block"></div>
+
+  <div class="result-block" id="result-block">
+    <div class="result-header">
+      <div class="result-title">比對結果</div>
+      <div class="result-actions" id="result-actions">
+        <button class="btn-small" onclick="showTab('preview')">SRT 預覽</button>
+        <button class="btn-small primary" onclick="downloadMarkedFull()">下載全部（含標記）</button>
+        <button class="btn-small primary" onclick="downloadReelsOnly(1)">僅 Reels 1</button>
+      </div>
+    </div>
+    <div class="result-stats" id="result-stats"></div>
+    <div class="tabs">
+      <button class="tab active" id="tab-reels" onclick="showTab('reels')">精華片段</button>
+      <button class="tab" id="tab-preview" onclick="showTab('preview')">SRT 預覽</button>
+    </div>
+    <div class="tab-panel active" id="panel-reels">
+      <div class="reels-list" id="reels-list"></div>
+    </div>
+    <div class="tab-panel" id="panel-preview">
+      <div class="srt-preview"><pre id="srt-preview-content"></pre></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let txtContent = '';
+  let srtContent = '';
+  let outputSRT = '';
+  let outputSRTs = {};
+  let outputFilename = 'output_marked.srt';
+
+  function handleFile(event, type) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (type === 'txt') {
+        txtContent = e.target.result;
+        document.getElementById('txt-name').textContent = file.name;
+        document.getElementById('txt-status').textContent = '✓ 載入完成';
+        document.getElementById('zone-txt').classList.add('loaded');
+      } else {
+        srtContent = e.target.result;
+        outputFilename = file.name.replace(/\.srt$/i, '_marked.srt');
+        document.getElementById('srt-name').textContent = file.name;
+        document.getElementById('srt-status').textContent = '✓ 載入完成';
+        document.getElementById('zone-srt').classList.add('loaded');
+      }
+      checkReady();
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  function checkReady() {
+    document.getElementById('run-btn').disabled = !(txtContent && srtContent);
+  }
+
+  function parseSRT(raw) {
+    const blocks = raw.trim().split(/\n\s*\n/);
+    return blocks.map(block => {
+      const lines = block.trim().split('\n');
+      if (lines.length < 3) return null;
+      const index = lines[0].trim();
+      const tc = lines[1].trim();
+      const text = lines.slice(2).join('\n').trim();
+      return { index, tc, text };
+    }).filter(Boolean);
+  }
+
+  function extractBrackets(txt) {
+    const regex = /\[([^\]]+)\]/g;
+    const matches = [];
+    let m;
+    while ((m = regex.exec(txt)) !== null) {
+      const raw = m[1].trim();
+      const numMatch = raw.match(/^(\d+)\s*(.+)$/s);
+      if (numMatch) {
+        matches.push({ reelNum: parseInt(numMatch[1]), text: numMatch[2].trim() });
+      } else {
+        matches.push({ reelNum: 1, text: raw });
+      }
+    }
+    return matches;
+  }
+
+  // Normalize: remove punctuation, spaces for fuzzy match
+  function normalize(str) {
+    return str.replace(/[\s\u3000\u00a0.,，。！？!?、；;：:「」『』""''（）()【】\[\]]/g, '').toLowerCase();
+  }
+
+  function longestCommonSubstring(a, b) {
+    if (!a || !b) return 0;
+    let max = 0;
+    const m = a.length, n = b.length;
+    const dp = Array.from({length: m+1}, () => new Array(n+1).fill(0));
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        if (a[i-1] === b[j-1]) {
+          dp[i][j] = dp[i-1][j-1] + 1;
+          if (dp[i][j] > max) max = dp[i][j];
+        }
+      }
+    }
+    return max;
+  }
+
+  function matchScore(query, target) {
+    const q = normalize(query);
+    const t = normalize(target);
+    if (!q || !t) return 0;
+    if (t.includes(q)) return 1;
+    if (q.includes(t)) return t.length / q.length;
+    const lcs = longestCommonSubstring(q, t);
+    return lcs / Math.max(q.length, t.length);
+  }
+
+  function findBestBlock(bracketText, srtBlocks) {
+    let best = null, bestScore = 0;
+    for (const block of srtBlocks) {
+      const score = matchScore(bracketText, block.text);
+      if (score > bestScore) {
+        bestScore = score;
+        best = block;
+      }
+    }
+    // threshold: must match at least 30%
+    return bestScore >= 0.3 ? { block: best, score: bestScore } : null;
+  }
+
+  function tcToSeconds(tc) {
+    // 00:12:34,200
+    const [hms, ms] = tc.split(',');
+    const [h, m, s] = hms.split(':').map(Number);
+    return h * 3600 + m * 60 + s + (parseInt(ms) || 0) / 1000;
+  }
+
+  function run() {
+    document.getElementById('error-block').classList.remove('visible');
+    document.getElementById('result-block').classList.remove('visible');
+
+    const brackets = extractBrackets(txtContent);
+    if (brackets.length === 0) {
+      showError('在逐字稿中找不到 [ ] 標記。請確認已使用方括號標記精華句子，例如：[這句話要剪進去] 或 [2 這句是第二支]');
+      return;
+    }
+
+    const srtBlocks = parseSRT(srtContent);
+    if (srtBlocks.length === 0) {
+      showError('SRT 檔案解析失敗，請確認格式正確。');
+      return;
+    }
+
+    // 取得所有 reelNum，決定有幾支
+    const reelNums = [...new Set(brackets.map(b => b.reelNum))].sort((a,b) => a-b);
+
+    // Find matches，保留 reelNum
+    const matchedMap = {}; // index -> reelNum
+    const reelResults = [];
+
+    for (const b of brackets) {
+      const result = findBestBlock(b.text, srtBlocks);
+      if (result) {
+        matchedMap[result.block.index] = b.reelNum;
+        reelResults.push({ bracketText: b.text, reelNum: b.reelNum, block: result.block, score: result.score });
+      }
+    }
+
+    // 為每支 Reel 建立獨立 SRT
+    outputSRTs = {};
+    for (const num of reelNums) {
+      const markedLines = [];
+      for (const block of srtBlocks) {
+        markedLines.push(block.index);
+        markedLines.push(block.tc);
+        if (matchedMap[block.index] === num) {
+          markedLines.push(`【REELS】${stripHtml(block.text)}`);
+        } else {
+          markedLines.push(stripHtml(block.text));
+        }
+        markedLines.push('');
+      }
+      outputSRTs[num] = markedLines.join('\n');
+    }
+    // 保持 outputSRT 為第一支（preview 用）
+    outputSRT = outputSRTs[reelNums[0]] || '';
+
+    renderResults(brackets, reelResults, srtBlocks, reelNums);
+  }
+
+  function renderResults(brackets, reelResults, srtBlocks, reelNums) {
+    const matched = reelResults.length;
+    const total = brackets.length;
+    const unmatched = total - matched;
+
+    // Stats
+    document.getElementById('result-stats').innerHTML = `
+      <div class="stat"><div class="stat-val">${total}</div><div class="stat-label">標記句數</div></div>
+      <div class="stat"><div class="stat-val">${matched}</div><div class="stat-label">成功比對</div></div>
+      <div class="stat"><div class="stat-val" style="color:${unmatched > 0 ? 'var(--red)' : 'var(--green)'}">${unmatched}</div><div class="stat-label">未找到</div></div>
+      <div class="stat"><div class="stat-val">${srtBlocks.length}</div><div class="stat-label">SRT 總條目</div></div>
+    `;
+
+    // 下載按鈕：固定三顆
+    const actionsEl = document.getElementById('result-actions');
+    let btns = '<button class="btn-small" onclick="showTab(\'preview\')">SRT 預覽</button>';
+    btns += '<button class="btn-small primary" onclick="downloadMarkedFull()">下載全部（含標記）</button>';
+    for (const num of reelNums) {
+      btns += `<button class="btn-small primary" onclick="downloadReelsOnly(${num})">僅 Reels ${num}</button>`;
+    }
+    actionsEl.innerHTML = btns;
+
+    // Reels list：分組
+    const listEl = document.getElementById('reels-list');
+    listEl.innerHTML = '';
+
+    for (const num of reelNums) {
+      const groupResults = reelResults.filter(r => r.reelNum === num);
+
+      if (reelNums.length > 1) {
+        const groupHeader = document.createElement('div');
+        groupHeader.style.cssText = 'font-family:var(--mono);font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--accent);padding:12px 12px 4px;opacity:0.7;';
+        groupHeader.textContent = `Reels ${num}`;
+        listEl.appendChild(groupHeader);
+      }
+
+      if (groupResults.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'font-size:12px;color:var(--text-muted);padding:4px 12px 8px;';
+        empty.textContent = '沒有找到對應句子。';
+        listEl.appendChild(empty);
+        continue;
+      }
+
+      const hint = document.createElement('div');
+      hint.className = 'reels-hint';
+      hint.textContent = '拖曳可調整順序';
+      listEl.appendChild(hint);
+
+      for (const r of groupResults) {
+        const tcParts = r.block.tc.split(' --> ');
+        const startTC = tcParts[0] || '';
+        const cleanText = stripHtml(r.block.text);
+        const item = document.createElement('div');
+        item.className = 'reel-item';
+        item.draggable = true;
+        item.dataset.reelNum = num;
+        item.innerHTML = `
+          <div class="reel-handle"><span></span><span></span><span></span></div>
+          <div class="reel-tc">${startTC.replace(',', '.')}</div>
+          <div class="reel-text">${escHtml(cleanText)}</div>
+        `;
+        addDragListeners(item, listEl);
+        listEl.appendChild(item);
+      }
+
+      // 組間分隔
+      if (reelNums.length > 1 && num !== reelNums[reelNums.length - 1]) {
+        const sep = document.createElement('div');
+        sep.style.cssText = 'height:1px;background:var(--border);margin:8px 0;';
+        listEl.appendChild(sep);
+      }
+    }
+
+    // Unmatched warning
+    if (unmatched > 0) {
+      const unmatchedItems = brackets.filter(b => !reelResults.find(r => matchScore(b.text, r.block?.text || '') >= 0.3));
+      if (unmatchedItems.length > 0) {
+        const warn = document.createElement('div');
+        warn.style.cssText = 'padding: 10px 12px; background: rgba(255,95,95,0.06); border-left: 2px solid var(--red); border-radius: 3px; font-size: 12px; color: var(--red); font-family: var(--mono); margin-top: 4px;';
+        warn.innerHTML = '未找到對應時間碼：<br>' + unmatchedItems.map(b => `· ${escHtml(b.text)}`).join('<br>');
+        listEl.appendChild(warn);
+      }
+    }
+
+    // SRT preview（預設顯示第一支）
+    renderPreview(reelNums[0]);
+
+    document.getElementById('result-block').classList.add('visible');
+    showTab('reels');
+  }
+
+  function renderPreview(reelNum) {
+    const srt = outputSRTs[reelNum] || outputSRT;
+    const previewEl = document.getElementById('srt-preview-content');
+    if (!previewEl) return;
+    const previewLines = srt.split('\n').map(line => {
+      if (line.startsWith('【REELS】')) return `<span class="highlight">${escHtml(line)}</span>`;
+      return escHtml(line);
+    });
+    previewEl.innerHTML = previewLines.join('\n');
+  }
+
+  function showTab(name) {
+    ['reels', 'preview'].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+      document.getElementById(`panel-${t}`).classList.toggle('active', t === name);
+    });
+  }
+
+  function stripHtml(str) {
+    return str.replace(/<[^>]*>/g, '');
+  }
+
+  let dragSrc = null;
+
+  function addDragListeners(item, container) {
+    item.addEventListener('dragstart', e => {
+      dragSrc = item;
+      item.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    item.addEventListener('dragend', () => {
+      item.classList.remove('dragging');
+      container.querySelectorAll('.reel-item').forEach(i => i.classList.remove('drag-over'));
+      dragSrc = null;
+      updateOrderLabels(container);
+      rebuildOutputSRT(container);
+    });
+    item.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (dragSrc && dragSrc !== item) {
+        container.querySelectorAll('.reel-item').forEach(i => i.classList.remove('drag-over'));
+        item.classList.add('drag-over');
+      }
+    });
+    item.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragSrc && dragSrc !== item) {
+        const items = [...container.querySelectorAll('.reel-item')];
+        const srcIdx = items.indexOf(dragSrc);
+        const tgtIdx = items.indexOf(item);
+        if (srcIdx < tgtIdx) {
+          item.after(dragSrc);
+        } else {
+          item.before(dragSrc);
+        }
+      }
+    });
+  }
+
+  function updateOrderLabels(container) {
+    // no visible order label needed — order is implied by position
+  }
+
+  function rebuildOutputSRT(container) {
+    const srtBlocks = parseSRT(srtContent);
+    const reelNums = [...new Set([...container.querySelectorAll('.reel-item')].map(el => parseInt(el.dataset.reelNum) || 1))].sort((a,b)=>a-b);
+
+    for (const num of reelNums) {
+      const items = [...container.querySelectorAll(`.reel-item[data-reel-num="${num}"]`)];
+      const tcSet = new Set(items.map(el => el.querySelector('.reel-tc').textContent.replace('.', ',')));
+      const markedLines = [];
+      for (const block of srtBlocks) {
+        const startTC = block.tc.split(' --> ')[0];
+        markedLines.push(block.index);
+        markedLines.push(block.tc);
+        if (tcSet.has(startTC)) {
+          markedLines.push(`【REELS】${stripHtml(block.text)}`);
+        } else {
+          markedLines.push(stripHtml(block.text));
+        }
+        markedLines.push('');
+      }
+      outputSRTs[num] = markedLines.join('\n');
+    }
+    outputSRT = outputSRTs[reelNums[0]] || '';
+
+    renderPreview(reelNums[0]);
+  }
+
+  // 下載全部 SRT（含【REELS】標記，300 句都在）
+  function downloadMarkedFull() {
+    // 用第一支的 outputSRTs 作為基底，但要把所有 reelNum 的標記都合併進去
+    const srtBlocks = parseSRT(srtContent);
+    const listEl = document.getElementById('reels-list');
+    const allItems = [...listEl.querySelectorAll('.reel-item')];
+    const tcToNum = {};
+    allItems.forEach(el => {
+      const tc = el.querySelector('.reel-tc').textContent.replace('.', ',');
+      tcToNum[tc] = parseInt(el.dataset.reelNum) || 1;
+    });
+
+    const markedLines = [];
+    let counter = 1;
+    for (const block of srtBlocks) {
+      const startTC = block.tc.split(' --> ')[0];
+      const num = tcToNum[startTC];
+      markedLines.push(counter++);
+      markedLines.push(block.tc);
+      if (num !== undefined) {
+        markedLines.push(`【REELS ${num}】${stripHtml(block.text)}`);
+      } else {
+        markedLines.push(stripHtml(block.text));
+      }
+      markedLines.push('');
+    }
+    const srt = markedLines.join('\n');
+    const filename = outputFilename.replace('_marked.srt', '_marked_full.srt');
+    triggerDownload(srt, filename);
+  }
+
+  // 下載僅精華句（只有被標記的那幾句，重新編號）
+  function downloadReelsOnly(reelNum) {
+    const listEl = document.getElementById('reels-list');
+    const items = [...listEl.querySelectorAll(`.reel-item[data-reel-num="${reelNum}"]`)];
+    if (items.length === 0) return;
+
+    const srtBlocks = parseSRT(srtContent);
+    const tcSet = new Set(items.map(el => el.querySelector('.reel-tc').textContent.replace('.', ',')));
+
+    const markedLines = [];
+    let counter = 1;
+    for (const block of srtBlocks) {
+      const startTC = block.tc.split(' --> ')[0];
+      if (!tcSet.has(startTC)) continue;
+      markedLines.push(counter++);
+      markedLines.push(block.tc);
+      markedLines.push(stripHtml(block.text));
+      markedLines.push('');
+    }
+
+    const srt = markedLines.join('\n');
+    const filename = outputFilename.replace('_marked.srt', `_reels${reelNum}_only.srt`);
+    triggerDownload(srt, filename);
+  }
+
+  function triggerDownload(content, filename) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadSRT(reelNum) {
+    const srt = outputSRTs[reelNum] || outputSRT;
+    if (!srt) return;
+    const suffix = Object.keys(outputSRTs).length > 1 ? `_R${reelNum}` : '';
+    const filename = outputFilename.replace('_marked.srt', `_marked${suffix}.srt`);
+    triggerDownload(srt, filename);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-block');
+    el.textContent = msg;
+    el.classList.add('visible');
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
